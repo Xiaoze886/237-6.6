@@ -1,5 +1,7 @@
 # N60 Pro 237-6.6云编译
 
+**简体中文** | [English](README.en.md)
+
 针对磊科N60 Pro的GitHub Actions编译仓库。每次手动编译都会读取[padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6)的`openwrt-24.10-6.6`分支及其默认软件源。
 
 默认保留237、MTK和机型原有配置，仅选中N60 Pro，不预装第三方插件、不修改无线驱动、不添加软件源。
@@ -7,7 +9,7 @@
 ## 开始编译
 
 1. Fork仓库后，进入`Actions`并启用工作流。
-2. 选择`Build N60 Pro (237-6.6)`，点击`Run workflow`。
+2. 选择`编译N60 Pro（237-6.6）`，点击`Run workflow`。
 3. 默认使用`build.conf`中的功率设置，也可在运行界面临时选择普通功率或高功率模板。
 4. 编译成功后，在`Releases`中下载固件，也可从本次运行的`Artifacts`中下载。
 
