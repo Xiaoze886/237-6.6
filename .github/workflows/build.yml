@@ -1,11 +1,11 @@
 # Derived from P3TERX/Actions-OpenWrt and moshanghuakai01/237-6.6 (MIT).
-name: Build N60 Pro (237 6.6)
+name: Build N60 Pro (237-6.6)
 
 on:
   workflow_dispatch:
     inputs:
       power_profile:
-        description: 功率模板（config 使用 build.conf）
+        description: 功率模板（config使用build.conf）
         type: choice
         options:
           - config
@@ -52,7 +52,7 @@ jobs:
           sudo apt-get clean
           df -h
 
-      - name: Clone latest 237 source
+      - name: Clone latest 237-6.6 source
         run: git clone --single-branch --filter=blob:none -b "$REPO_BRANCH" "$REPO_URL" openwrt
 
       - name: Update and install upstream feeds
@@ -200,5 +200,5 @@ jobs:
         run: |
           tag="n60-pro-6.6-$PROFILE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" output/* --target "$GITHUB_SHA" \
-            --title "N60 Pro · 237 6.6 · $PROFILE · $(date +%F)" \
+            --title "N60 Pro · 237-6.6 · $PROFILE · $(date +%F)" \
             --notes "Source: $REPO_URL/tree/$SOURCE_SHA"
