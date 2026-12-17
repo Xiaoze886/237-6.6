@@ -11,7 +11,7 @@
 3. 默认使用`build.conf`中的功率设置，也可在运行界面临时选择普通功率或高功率模板。
 4. 编译成功后，在`Releases`中下载固件，也可从本次运行的`Artifacts`中下载。
 
-无需配置个人访问令牌（PAT）。工作流使用GitHub自动提供的`GITHUB_TOKEN`发布Release，并在发布任务中授予`contents: write`权限。旧版P3TERX模板也使用`GITHUB_TOKEN`，但未显式声明权限，通常需在仓库设置中授予写入权限，而非另外生成PAT。若仓库策略禁止发布，编译产物仍可通过Artifacts下载。
+若仓库策略禁止发布，编译产物仍可通过Artifacts下载。
 
 ## 配置
 
@@ -39,13 +39,9 @@
 | [defconfig](https://github.com/padavanonly/immortalwrt-mt798x-6.6/tree/openwrt-24.10-6.6/defconfig) | 237的普通功率或高功率模板，如EQoS、TurboACC、闭源无线管理组件 |
 | [target/linux/mediatek/image/filogic.mk](https://github.com/padavanonly/immortalwrt-mt798x-6.6/blob/openwrt-24.10-6.6/target/linux/mediatek/image/filogic.mk) | N60 Pro专用机型定义与软件包 |
 
-### 功率模板
-
-普通模板和高功率模板均为共享配置，编译时仅选择N60 Pro。原高功率模板`nx60pro-ipailna-high-power.config`于2025年12月7日[重命名](https://github.com/padavanonly/immortalwrt-mt798x-6.6/commit/27aa91b08c6357a11506f1b7ad484d39965087ec)为`mt7975-ipailna-high-power.config`。MT7975是无线射频芯片系列，MT7986A仍是N60 Pro的主SoC；从新名称看，模板改为按适用的射频方案命名，不代表主芯片更换。两套模板当前除机型选择外的配置差异是`CONFIG_MTK_MT7986_NEW_FW`的开关。
-
 ### 软件源
 
-默认不会额外修改feeds。上游没有的插件需自行添加适配源码后再选择，不能仅靠软件包名称预装。OpenClash可在刷机后安装，内核模块版本需与本次固件一致。
+默认不会额外修改feeds。上游没有的插件需自行添加适配源码后再选择，不能仅靠软件包名称预装。
 
 ## 固件文件
 
@@ -53,8 +49,8 @@
 
 ## 致谢
 
-- [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt)
 - [moshanghuakai01/237-6.6](https://github.com/moshanghuakai01/237-6.6)
+- [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt)
 - [padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6)
 
 本仓库的编译模板遵循原MIT许可证，固件及其组件各自遵循相应的许可证。
