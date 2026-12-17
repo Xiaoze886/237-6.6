@@ -1,0 +1,204 @@
+# Derived from P3TERX/Actions-OpenWrt and moshanghuakai01/237-6.6 (MIT).
+name: Build N60 Pro (237 6.6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      power_profile:
+        description: 功率模板（config 使用 build.conf）
+        type: choice
+        options:
+          - config
+          - normal
+          - high
+        default: config
+
+permissions:
+  contents: read
+
+env:
+  REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-6.6
+  REPO_BRANCH: openwrt-24.10-6.6
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    outputs:
+      profile: ${{ steps.config.outputs.profile }}
+      source_sha: ${{ steps.config.outputs.source_sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Prepare build environment
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk gettext \
+            gcc-multilib g++-multilib git gnutls-dev gperf haveged help2man intltool bc \
+            lib32gcc-s1 libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libncurses-dev libreadline-dev libssl-dev libtool \
+            libyaml-dev libz-dev lld llvm lrzip lrzsz ninja-build p7zip-full patch \
+            pkgconf python3 python3-pyelftools python3-ply python3-docutils \
+            rsync scons squashfs-tools subversion swig texinfo uglifyjs unzip \
+            upx-ucl vim wget xmlto xxd zstd
+          sudo apt-get clean
+          df -h
+
+      - name: Clone latest 237 source
+        run: git clone --single-branch --filter=blob:none -b "$REPO_BRANCH" "$REPO_URL" openwrt
+
+      - name: Update and install upstream feeds
+        working-directory: openwrt
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Apply N60 Pro configuration
+        id: config
+        env:
+          POWER_OVERRIDE: ${{ inputs.power_profile }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          root = Path("openwrt")
+          settings = {}
+          for row in Path("build.conf").read_text().splitlines():
+              row = row.split("#", 1)[0].strip()
+              if not row:
+                  continue
+              key, sep, value = row.partition("=")
+              if not sep or key.strip() != "POWER_PROFILE" or key.strip() in settings:
+                  raise SystemExit(f"Invalid build.conf line: {row}")
+              settings[key.strip()] = value.strip()
+          profile = settings.get("POWER_PROFILE", "normal")
+          if os.environ["POWER_OVERRIDE"] != "config":
+              profile = os.environ["POWER_OVERRIDE"]
+          templates = {
+              "normal": "mt7986-ax6000.config",
+              "high": "mt7975-ipailna-high-power.config",
+          }
+          if profile not in templates:
+              raise SystemExit("POWER_PROFILE must be normal or high")
+
+          overrides = {}
+          for num, row in enumerate(Path("packages.conf").read_text().splitlines(), 1):
+              row = row.split("#", 1)[0].strip()
+              if not row:
+                  continue
+              name, sep, value = row.partition("=")
+              name, value = name.strip(), value.strip()
+              if (not sep or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+\-]*", name)
+                      or value not in {"auto", "y", "n"} or name in overrides):
+                  raise SystemExit(f"Invalid packages.conf line {num}: {row}")
+              overrides[name] = value
+
+          # Keep all upstream choices except the target and explicit overrides.
+          config = (root / "defconfig" / templates[profile]).read_text().splitlines()
+          target_line = re.compile(r"^(?:# )?CONFIG_(?:HAS_SUBTARGETS|TARGET_(?:mediatek(?:_[^= ]+)?|MULTI_PROFILE|PER_DEVICE_ROOTFS|ALL_PROFILES|DEVICE_[^= ]+))(?:=| is not set)")
+          config = [row for row in config if not target_line.match(row)]
+          for name, value in overrides.items():
+              if value == "auto":
+                  continue
+              symbol = "CONFIG_PACKAGE_" + name
+              config = [row for row in config
+                        if not (row.startswith(symbol + "=")
+                                or row == "# " + symbol + " is not set")]
+              config.append(symbol + "=y" if value == "y" else "# " + symbol + " is not set")
+
+          target = [
+              "CONFIG_TARGET_mediatek=y",
+              "CONFIG_TARGET_mediatek_filogic=y",
+              "CONFIG_TARGET_MULTI_PROFILE=y",
+              "CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_netcore_n60-pro=y",
+              "# CONFIG_TARGET_ALL_PROFILES is not set",
+              "# CONFIG_TARGET_PER_DEVICE_ROOTFS is not set",
+          ]
+          (root / ".config").write_text("\n".join(target + config) + "\n")
+          subprocess.run(["make", "defconfig"], cwd=root, check=True)
+          final = set((root / ".config").read_text().splitlines())
+          for symbol in (target[0], target[1], target[3]):
+              if symbol not in final:
+                  raise SystemExit(f"Target was not selected: {symbol}")
+          selected = [row for row in final if row.startswith("CONFIG_TARGET_DEVICE_") and row.endswith("=y")]
+          if selected != [target[3]]:
+              raise SystemExit(f"Unexpected device selection: {selected}")
+          for name, value in overrides.items():
+              symbol = "CONFIG_PACKAGE_" + name
+              if value == "y" and symbol + "=y" not in final:
+                  raise SystemExit(f"Requested package unavailable or not selected: {name}")
+              if value == "n" and symbol + "=y" in final:
+                  raise SystemExit(f"Package still selected by a dependency: {name}")
+
+          source_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"profile={profile}\nsource_sha={source_sha}\n")
+          print(f"N60 Pro | {profile} | {source_sha}")
+          PY
+
+      - name: Download source packages
+        working-directory: openwrt
+        run: make download -j8
+
+      - name: Compile
+        working-directory: openwrt
+        run: make -j"$(nproc)" || make -j1 V=s
+
+      - name: Collect firmware and build information
+        env:
+          PROFILE: ${{ steps.config.outputs.profile }}
+          SOURCE_SHA: ${{ steps.config.outputs.source_sha }}
+        run: |
+          mkdir -p output
+          dir=openwrt/bin/targets/mediatek/filogic
+          compgen -G "$dir/*netcore_n60-pro*sysupgrade.bin" >/dev/null
+          find "$dir" -maxdepth 1 -type f \( -name "*netcore_n60-pro*" -o -name "*.manifest" \
+            -o -name "*.buildinfo" -o -name "profiles.json" \) -exec cp {} output/ \;
+          cp openwrt/.config output/full.config
+          printf 'profile=%s\nsource=%s\nbranch=%s\ncommit=%s\n' \
+            "$PROFILE" "$REPO_URL" "$REPO_BRANCH" "$SOURCE_SHA" > output/source-info.txt
+          (cd output && sha256sum -- * > SHA256SUMS)
+          ls -lh output
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: N60-Pro-${{ steps.config.outputs.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download firmware
+        uses: actions/download-artifact@v8
+        with:
+          name: N60-Pro-${{ needs.build.outputs.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output
+
+      - name: Publish firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PROFILE: ${{ needs.build.outputs.profile }}
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: |
+          tag="n60-pro-6.6-$PROFILE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" output/* --target "$GITHUB_SHA" \
+            --title "N60 Pro · 237 6.6 · $PROFILE · $(date +%F)" \
+            --notes "Source: $REPO_URL/tree/$SOURCE_SHA"
