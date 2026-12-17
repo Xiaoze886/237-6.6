@@ -203,6 +203,6 @@ jobs:
           SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
         run: |
           tag="n60-pro-6.6-$PROFILE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" output/* --target "$GITHUB_SHA" \
+          gh release create "$tag" output/* \
             --title "N60 Pro · 237-6.6 · $PROFILE · $(date +%F)" \
-            --notes "Source: $REPO_URL/tree/$SOURCE_SHA"
+            --notes "$(printf 'Source: %s/tree/%s\nBuilder: %s/%s/commit/%s\n' "$REPO_URL" "$SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA")"
