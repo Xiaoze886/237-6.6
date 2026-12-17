@@ -53,4 +53,4 @@
 - [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt)
 - [padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6)
 
-本仓库的编译模板遵循原MIT许可证，固件及其组件各自遵循相应的许可证。
+本仓库仅提供237-6.6固件的自动编译工具，编译脚本采用MIT许可证，上游源码及生成固件中的各组件遵循各自的许可证。
