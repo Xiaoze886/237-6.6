@@ -1,0 +1,58 @@
+# N60 Pro 237-6.6 Cloud Build
+
+[简体中文](README.md) | **English**
+
+A GitHub Actions firmware build repository for the Netcore N60 Pro. Each manual build uses the `openwrt-24.10-6.6` branch of [padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6) and its default feeds.
+
+By default, the original 237, MTK and device configurations are preserved, with only the N60 Pro selected as the target. No third-party plugins are preinstalled, no wireless drivers are modified, and no additional feeds are added.
+
+## Getting Started
+
+1. Fork this repository, open `Actions`, and enable workflows.
+2. Select `编译N60 Pro（237-6.6）` (Build N60 Pro) and click `Run workflow`.
+3. The power profile in `build.conf` is used by default. You can also temporarily select the normal-power or high-power profile when starting a workflow run.
+4. Once the build succeeds, download the firmware from `Releases` or from the `Artifacts` of the workflow run.
+
+If repository policies prevent publishing a release, the build output will still be available as Artifacts.
+
+## Configuration
+
+| File | Purpose |
+| --- | --- |
+| `build.conf` | Default power profile: `normal` or `high` |
+| `packages.conf` | Package selection: `auto`, `y`, or `n` |
+| `.github/workflows/build.yml` | Build workflow; normally no changes are required |
+
+- `auto`: Follow upstream defaults. Setting all entries to `auto` preserves the original package selection.
+- `y`: Preinstall the package. If it is unavailable or cannot be selected, the build stops with an error.
+- `n`: Do not preinstall the package. If another dependency forces it to be selected again, the build stops with an error.
+- The file lists commonly used packages only. You can add other upstream packages as needed. See the `.manifest` file in the Release for the actual list of preinstalled packages.
+- Normal power uses `defconfig/mt7986-ax6000.config`, and high power uses `defconfig/mt7975-ipailna-high-power.config`. The high-power profile does not necessarily improve wireless performance.
+
+### Default Component Sources
+
+`auto` means that upstream settings are not overridden; it does not force the component to be preinstalled. Each build uses the latest source code, and the default components are determined by the following configurations and package dependencies:
+
+| Upstream configuration | Contents |
+| --- | --- |
+| [include/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-6.6/blob/openwrt-24.10-6.6/include/target.mk) | Core OpenWrt components |
+| [target/linux/mediatek/Makefile](https://github.com/padavanonly/immortalwrt-mt798x-6.6/blob/openwrt-24.10-6.6/target/linux/mediatek/Makefile) | Default MTK components, such as `luci-app-ttyd`, `kmod-nft-tproxy`, and `kmod-nft-socket` |
+| [target/linux/mediatek/filogic/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-6.6/blob/openwrt-24.10-6.6/target/linux/mediatek/filogic/target.mk) | Default components for the Filogic subtarget |
+| [defconfig](https://github.com/padavanonly/immortalwrt-mt798x-6.6/tree/openwrt-24.10-6.6/defconfig) | 237 normal-power and high-power profiles, including EQoS, TurboACC, and proprietary wireless management components |
+| [target/linux/mediatek/image/filogic.mk](https://github.com/padavanonly/immortalwrt-mt798x-6.6/blob/openwrt-24.10-6.6/target/linux/mediatek/image/filogic.mk) | N60 Pro device-specific definitions and packages |
+
+### Feeds
+
+No additional changes are made to feeds by default. For plugins not available upstream, you must add compatible source code before selecting the package. Adding only its package name is not enough to preinstall it.
+
+## Firmware Files
+
+Choose images according to your device, partition layout, and boot environment. Do not interchange initramfs, BL2, FIP, and sysupgrade images. Back up your configuration before flashing. Keeping an old configuration when upgrading across kernel versions is not recommended. Each Release also includes source version information, a package manifest, and checksums.
+
+## Acknowledgments
+
+- [moshanghuakai01/237-6.6](https://github.com/moshanghuakai01/237-6.6)
+- [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt)
+- [padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6)
+
+This repository provides only automated build tools for 237-6.6 firmware. The build scripts are licensed under the MIT License. Upstream source code and individual components of the resulting firmware remain subject to their respective licenses.
