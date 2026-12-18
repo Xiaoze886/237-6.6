@@ -12,6 +12,10 @@ on:
           - normal
           - high
         default: config
+      clone_oaf:
+        description: 添加OAF源码（不自动预装）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +23,8 @@ permissions:
 env:
   REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-6.6
   REPO_BRANCH: openwrt-24.10-6.6
+  OAF_REPO: https://github.com/destan19/OpenAppFilter
+  OAF_REF: v6.1.7
   TZ: Asia/Shanghai
 
 jobs:
@@ -56,6 +62,10 @@ jobs:
 
       - name: 下载最新237-6.6源码
         run: git clone --single-branch --filter=blob:none -b "$REPO_BRANCH" "$REPO_URL" openwrt
+
+      - name: 添加OAF源码
+        if: ${{ inputs.clone_oaf }}
+        run: git clone --depth=1 -b "$OAF_REF" "$OAF_REPO" openwrt/package/OpenAppFilter
 
       - name: 更新并安装上游软件源
         working-directory: openwrt
@@ -208,6 +218,10 @@ jobs:
           PY
           printf 'profile=%s\nsource=%s\nbranch=%s\ncommit=%s\n' \
             "$PROFILE" "$REPO_URL" "$REPO_BRANCH" "$SOURCE_SHA" > output/source-info.txt
+          if [ -d openwrt/package/OpenAppFilter/.git ]; then
+            printf 'oaf_source=%s\noaf_ref=%s\noaf_commit=%s\n' \
+              "$OAF_REPO" "$OAF_REF" "$(git -C openwrt/package/OpenAppFilter rev-parse HEAD)" >> output/source-info.txt
+          fi
           (cd output && sha256sum -- * > SHA256SUMS)
           ls -lh output
 

@@ -34,7 +34,7 @@ If repository policies prevent publishing a release, the build output will still
 
 Set a package to `m` in `packages.conf` to build a matching installation package alongside the firmware while preserving the original firmware configuration. The `optional-packages.tar.gz` build output contains packages selected as `m`, including their modular dependencies. The archive is generated only when `m` is explicitly requested, and this feature is disabled by default.
 
-For example, to build standalone OAF packages, first add compatible [OpenAppFilter](https://github.com/destan19/OpenAppFilter) source code, then uncomment these settings:
+For example, to build standalone OAF packages, first select `添加OAF源码（不自动预装）` (Add OAF source without preinstalling) in the Actions run form. This optional input clones [OpenAppFilter](https://github.com/destan19/OpenAppFilter) at `v6.1.7` (for the official OpenWrt 24.10 series) and is unchecked by default. Then uncomment these settings in `packages.conf`:
 
 ```ini
 kmod-oaf=m
@@ -42,7 +42,7 @@ appfilter=m
 luci-app-oaf=m
 ```
 
-This repository does not import OAF source code, build OAF, or preinstall it by default. Kernel modules must be used with their corresponding firmware build; do not mix modules from different builds.
+Selecting the source option alone does not build or preinstall OAF; the package mode is still controlled by `packages.conf`. When enabled, `source-info.txt` records the OAF source revision. Kernel modules must be used with their corresponding firmware build; do not mix modules from different builds.
 
 ### Default Component Sources
 
@@ -58,7 +58,7 @@ This repository does not import OAF source code, build OAF, or preinstall it by 
 
 ### Feeds
 
-No additional changes are made to feeds by default. For plugins not available upstream, you must add compatible source code before selecting the package. Adding only its package name is not enough to preinstall it or build it as a standalone package.
+No additional changes are made to feeds by default. OAF source can be added using the optional Actions input. For other plugins not available upstream, you must add compatible source code before selecting the package. Adding only its package name is not enough to preinstall it or build it as a standalone package.
 
 ## Firmware Files
 

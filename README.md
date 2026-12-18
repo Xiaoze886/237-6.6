@@ -34,7 +34,7 @@
 
 在`packages.conf`中将需要的软件包设为`m`，即可在保持固件原有配置的同时生成匹配本次编译内核的安装包。编译产物中的`optional-packages.tar.gz`包含最终选为`m`的软件包及相应的模块依赖；只有显式启用`m`后才会生成该压缩包。默认不开启。
 
-例如，要单独生成OAF相关软件包，需先添加兼容的[OpenAppFilter](https://github.com/destan19/OpenAppFilter)源码，再取消以下配置的注释：
+例如，要单独生成OAF相关软件包，先在Actions的运行界面勾选`添加OAF源码（不自动预装）`。此选项会克隆[OpenAppFilter](https://github.com/destan19/OpenAppFilter)的`v6.1.7`源码（对应官方OpenWrt 24.10系列），默认不勾选。再取消`packages.conf`中以下配置的注释：
 
 ```ini
 kmod-oaf=m
@@ -42,7 +42,7 @@ appfilter=m
 luci-app-oaf=m
 ```
 
-本仓库默认不会导入OAF源码，也不会编译或预装OAF。内核模块应与对应的固件使用，不要混装不同编译版本的内核模块。
+仅勾选源码选项不会编译或预装OAF；软件包模式仍由`packages.conf`控制。启用后，`source-info.txt`会记录OAF的源码版本。内核模块应与对应的固件使用，不要混装不同编译版本的内核模块。
 
 ### 默认组件来源
 
@@ -58,7 +58,7 @@ luci-app-oaf=m
 
 ### 软件源
 
-默认不会额外修改feeds。上游没有的插件需自行添加适配源码后再选择，不能仅靠软件包名称预装或编译独立软件包。
+默认不会额外修改feeds。OAF源码可通过Actions中的可选项添加；其他上游没有的插件需自行添加适配源码后再选择，不能仅靠软件包名称预装或编译独立软件包。
 
 ## 固件文件
 
