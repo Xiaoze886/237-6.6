@@ -21,6 +21,7 @@
 | --- | --- |
 | `build.conf` | 默认功率模板：`normal`或`high` |
 | `packages.conf` | 软件包增减：`auto`、`y`、`m`、`n` |
+| `sources.conf` | 可选的额外软件包源码仓库及版本 |
 | `.github/workflows/build.yml` | 编译流程，一般无需修改 |
 
 - `auto`：遵循上游默认配置。全部设为`auto`时保留原版软件包选择。
@@ -38,16 +39,17 @@
 
 ### 下载额外软件包源码
 
-在 Actions 的运行界面可为本次编译添加一个公开 Git 仓库，默认留空。
-
-| 字段 | 填写方式 |
-| --- | --- |
-| 额外软件包源码仓库 | 填写公开 HTTPS Git 仓库地址。留空跳过下载。 |
-| 额外源码版本 | 填写分支、标签或完整提交 SHA。留空使用仓库默认分支。 |
+在 [`sources.conf`](sources.conf) 中填写一行公开 HTTPS Git 仓库地址。可以在地址后用空格加上分支、标签或完整提交 SHA，省略版本时使用仓库默认分支。以 `#` 开头的行是注释，默认只有注释，编译时会跳过下载。
 
 源码会下载到 `openwrt/package/custom-source`。仓库需要提供与本次固件兼容的 OpenWrt 软件包定义。预装或独立编译仍通过 `packages.conf` 选择。`source-info.txt` 会记录仓库地址、请求的版本和实际提交 SHA。
 
-例如，要尝试单独编译 OpenAppFilter，可填写仓库地址 `https://github.com/destan19/OpenAppFilter` 和标签 `v6.1.7`，然后在 `packages.conf` 加入：
+例如，要尝试单独编译 OpenAppFilter，可在 `sources.conf` 中填写：
+
+```text
+https://github.com/destan19/OpenAppFilter v6.1.7
+```
+
+再在 `packages.conf` 中加入：
 
 ```ini
 kmod-oaf=m
@@ -69,7 +71,7 @@ luci-app-oaf=m
 
 ### 软件源
 
-默认使用上游 feeds。通过 Actions 下载的额外源码放在软件包目录中，feeds 配置继续使用上游版本。
+默认使用上游 feeds。`sources.conf` 下载的额外源码放在软件包目录中，feeds 配置继续使用上游版本。
 
 ## 固件文件
 

@@ -21,6 +21,7 @@ If repository policies prevent publishing a release, the build output will still
 | --- | --- |
 | `build.conf` | Default power profile: `normal` or `high` |
 | `packages.conf` | Package selection: `auto`, `y`, `m`, or `n` |
+| `sources.conf` | Optional extra package source repository and revision |
 | `.github/workflows/build.yml` | Build workflow; normally no changes are required |
 
 - `auto`: Follow upstream defaults. Setting all entries to `auto` preserves the original package selection.
@@ -38,16 +39,17 @@ Use kernel modules with the firmware from the same build.
 
 ### Download Extra Package Source
 
-The Actions run form can add one public Git repository for the current build. Both fields are blank by default.
-
-| Field | Value |
-| --- | --- |
-| `额外软件包源码仓库` (Extra package source repository) | A public HTTPS Git repository URL. Leave blank to skip the download. |
-| `额外源码版本` (Extra source revision) | A branch, a tag, or a full commit SHA. Leave blank to use the repository's default branch. |
+Add one public HTTPS Git repository URL on a single line in [`sources.conf`](sources.conf). Optionally add a branch, tag, or full commit SHA after a space. Omit the revision to use the repository's default branch. Lines beginning with `#` are comments. The file contains only comments by default, so the download is skipped.
 
 The source goes in `openwrt/package/custom-source`. The repository must provide OpenWrt package definitions compatible with the firmware build. Use `packages.conf` to select packages for preinstallation or standalone builds. The repository URL, requested revision, and resolved commit SHA are recorded in `source-info.txt`.
 
-For example, to try building standalone OpenAppFilter packages, enter `https://github.com/destan19/OpenAppFilter` and the tag `v6.1.7`, then add these settings to `packages.conf`:
+For example, to try building standalone OpenAppFilter packages, add this line to `sources.conf`:
+
+```text
+https://github.com/destan19/OpenAppFilter v6.1.7
+```
+
+Then add these settings to `packages.conf`:
 
 ```ini
 kmod-oaf=m
@@ -69,7 +71,7 @@ luci-app-oaf=m
 
 ### Feeds
 
-The build uses the upstream feeds. Extra source downloaded through Actions goes into the package directory, while the feed configuration comes from upstream.
+The build uses the upstream feeds. Extra source from `sources.conf` goes into the package directory, while the feed configuration comes from upstream.
 
 ## Firmware Files
 

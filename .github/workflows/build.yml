@@ -12,14 +12,6 @@ on:
           - normal
           - high
         default: config
-      package_source_url:
-        description: 额外软件包源码仓库（公开 HTTPS Git 地址，留空则跳过）
-        type: string
-        required: false
-      package_source_ref:
-        description: 额外源码版本（分支、标签或完整提交 SHA，留空使用默认分支）
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -66,19 +58,27 @@ jobs:
         run: git clone --single-branch --filter=blob:none -b "$REPO_BRANCH" "$REPO_URL" openwrt
 
       - name: 下载额外软件包源码
-        if: ${{ inputs.package_source_url != '' || inputs.package_source_ref != '' }}
         id: package_source
         env:
-          PACKAGE_SOURCE_URL: ${{ inputs.package_source_url }}
-          PACKAGE_SOURCE_REF: ${{ inputs.package_source_ref }}
           GIT_TERMINAL_PROMPT: '0'
         run: |
-          if [[ ! "$PACKAGE_SOURCE_URL" =~ ^https://[^/@?#[:space:]]+/[^?#[:space:]]+$ ]]; then
-            echo "::error::请填写公开 HTTPS Git 仓库地址，地址中不能包含凭据、查询参数或片段。"
+          source_entry="$(awk '{ sub(/\r$/, "") } NF && $1 !~ /^#/' sources.conf)"
+          if [[ -z "$source_entry" ]]; then
+            exit 0
+          fi
+
+          if [[ "$source_entry" == *$'\n'* ]]; then
+            echo "::error::sources.conf 只能填写一行源码仓库。"
             exit 1
           fi
 
-          ref="${PACKAGE_SOURCE_REF:-HEAD}"
+          read -r url ref extra <<< "$source_entry"
+          if [[ -n "$extra" || ! "$url" =~ ^https://[^/@?#[:space:]]+/[^?#[:space:]]+$ ]]; then
+            echo "::error::sources.conf 格式为公开 HTTPS Git 仓库地址，可在同一行用空格分隔填写版本。"
+            exit 1
+          fi
+
+          ref="${ref:-HEAD}"
           if ! git check-ref-format --allow-onelevel "$ref"; then
             echo "::error::请填写有效的分支、标签或完整提交 SHA。"
             exit 1
@@ -91,11 +91,11 @@ jobs:
           fi
 
           git init --quiet "$source_dir"
-          git -C "$source_dir" remote add origin "$PACKAGE_SOURCE_URL"
+          git -C "$source_dir" remote add origin "$url"
           git -C "$source_dir" fetch --depth=1 -- origin "$ref"
           git -C "$source_dir" checkout --detach --quiet FETCH_HEAD
           commit="$(git -C "$source_dir" rev-parse HEAD)"
-          printf 'commit=%s\n' "$commit" >> "$GITHUB_OUTPUT"
+          printf 'url=%s\nref=%s\ncommit=%s\n' "$url" "$ref" "$commit" >> "$GITHUB_OUTPUT"
 
       - name: 更新并安装上游软件源
         working-directory: openwrt
@@ -203,8 +203,8 @@ jobs:
         env:
           PROFILE: ${{ steps.config.outputs.profile }}
           SOURCE_SHA: ${{ steps.config.outputs.source_sha }}
-          PACKAGE_SOURCE_URL: ${{ inputs.package_source_url }}
-          PACKAGE_SOURCE_REF: ${{ inputs.package_source_ref }}
+          PACKAGE_SOURCE_URL: ${{ steps.package_source.outputs.url }}
+          PACKAGE_SOURCE_REF: ${{ steps.package_source.outputs.ref }}
           PACKAGE_SOURCE_SHA: ${{ steps.package_source.outputs.commit }}
         run: |
           mkdir -p output
@@ -253,7 +253,7 @@ jobs:
             "$PROFILE" "$REPO_URL" "$REPO_BRANCH" "$SOURCE_SHA" > output/source-info.txt
           if [ -n "$PACKAGE_SOURCE_SHA" ]; then
             printf 'package_source=%s\npackage_ref=%s\npackage_commit=%s\n' \
-              "$PACKAGE_SOURCE_URL" "${PACKAGE_SOURCE_REF:-HEAD}" "$PACKAGE_SOURCE_SHA" >> output/source-info.txt
+              "$PACKAGE_SOURCE_URL" "$PACKAGE_SOURCE_REF" "$PACKAGE_SOURCE_SHA" >> output/source-info.txt
           fi
           (cd output && sha256sum -- * > SHA256SUMS)
           ls -lh output
