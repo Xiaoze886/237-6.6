@@ -102,7 +102,7 @@ jobs:
               name, sep, value = row.partition("=")
               name, value = name.strip(), value.strip()
               if (not sep or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+\-]*", name)
-                      or value not in {"auto", "y", "n"} or name in overrides):
+                      or value not in {"auto", "y", "m", "n"} or name in overrides):
                   raise SystemExit(f"Invalid packages.conf line {num}: {row}")
               overrides[name] = value
 
@@ -117,7 +117,7 @@ jobs:
               config = [row for row in config
                         if not (row.startswith(symbol + "=")
                                 or row == "# " + symbol + " is not set")]
-              config.append(symbol + "=y" if value == "y" else "# " + symbol + " is not set")
+              config.append(symbol + "=" + value if value in {"y", "m"} else "# " + symbol + " is not set")
 
           target = [
               "CONFIG_TARGET_mediatek=y",
@@ -140,6 +140,8 @@ jobs:
               symbol = "CONFIG_PACKAGE_" + name
               if value == "y" and symbol + "=y" not in final:
                   raise SystemExit(f"Requested package unavailable or not selected: {name}")
+              if value == "m" and symbol + "=m" not in final:
+                  raise SystemExit(f"Requested standalone package unavailable or selected as built-in: {name}")
               if value == "n" and symbol + "=y" in final:
                   raise SystemExit(f"Package still selected by a dependency: {name}")
 
@@ -168,6 +170,42 @@ jobs:
           find "$dir" -maxdepth 1 -type f \( -name "*netcore_n60-pro*" -o -name "*.manifest" \
             -o -name "*.buildinfo" -o -name "profiles.json" \) -exec cp {} output/ \;
           cp openwrt/.config output/full.config
+          python3 - <<'PY'
+          import re
+          import tarfile
+          from pathlib import Path
+
+          requested = set()
+          for row in Path("packages.conf").read_text().splitlines():
+              row = row.split("#", 1)[0].strip()
+              if not row:
+                  continue
+              name, _, value = row.partition("=")
+              if value.strip() == "m":
+                  requested.add(name.strip())
+
+          # Only publish a separate package archive when m is explicitly requested.
+          if requested:
+              root = Path("openwrt")
+              modules = {
+                  match.group(1)
+                  for row in (root / ".config").read_text().splitlines()
+                  if (match := re.fullmatch(r"CONFIG_PACKAGE_(.+)=m", row))
+              }
+              bin_dir = root / "bin"
+              ipks = sorted(bin_dir.rglob("*.ipk"))
+              packages = {
+                  name: [path for path in ipks if path.name.startswith(name + "_")]
+                  for name in modules
+              }
+              missing = sorted(name for name in requested if not packages.get(name))
+              if missing:
+                  raise SystemExit("Standalone package not generated: " + ", ".join(missing))
+              selected = sorted({path for paths in packages.values() for path in paths})
+              with tarfile.open("output/optional-packages.tar.gz", "w:gz") as archive:
+                  for path in selected:
+                      archive.add(path, arcname=str(path.relative_to(bin_dir)))
+          PY
           printf 'profile=%s\nsource=%s\nbranch=%s\ncommit=%s\n' \
             "$PROFILE" "$REPO_URL" "$REPO_BRANCH" "$SOURCE_SHA" > output/source-info.txt
           (cd output && sha256sum -- * > SHA256SUMS)

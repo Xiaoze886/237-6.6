@@ -20,14 +20,29 @@ If repository policies prevent publishing a release, the build output will still
 | File | Purpose |
 | --- | --- |
 | `build.conf` | Default power profile: `normal` or `high` |
-| `packages.conf` | Package selection: `auto`, `y`, or `n` |
+| `packages.conf` | Package selection: `auto`, `y`, `m`, or `n` |
 | `.github/workflows/build.yml` | Build workflow; normally no changes are required |
 
 - `auto`: Follow upstream defaults. Setting all entries to `auto` preserves the original package selection.
 - `y`: Preinstall the package. If it is unavailable or cannot be selected, the build stops with an error.
-- `n`: Do not preinstall the package. If another dependency forces it to be selected again, the build stops with an error.
+- `m`: Build the package as a standalone `.ipk` alongside the firmware, without preinstalling it. If it cannot be selected or is forced to be built into the firmware by a dependency, the build stops with an error.
+- `n`: Do not preinstall the package. If a dependency forces it to be preinstalled, the build stops with an error.
 - The file lists commonly used packages only. You can add other upstream packages as needed. See the `.manifest` file in the Release for the actual list of preinstalled packages.
 - Normal power uses `defconfig/mt7986-ax6000.config`, and high power uses `defconfig/mt7975-ipailna-high-power.config`. The high-power profile does not necessarily improve wireless performance.
+
+### Standalone Packages
+
+Set a package to `m` in `packages.conf` to build a matching installation package alongside the firmware while preserving the original firmware configuration. The `optional-packages.tar.gz` build output contains packages selected as `m`, including their modular dependencies. The archive is generated only when `m` is explicitly requested, and this feature is disabled by default.
+
+For example, to build standalone OAF packages, first add compatible [OpenAppFilter](https://github.com/destan19/OpenAppFilter) source code, then uncomment these settings:
+
+```ini
+kmod-oaf=m
+appfilter=m
+luci-app-oaf=m
+```
+
+This repository does not import OAF source code, build OAF, or preinstall it by default. Kernel modules must be used with their corresponding firmware build; do not mix modules from different builds.
 
 ### Default Component Sources
 
@@ -43,7 +58,7 @@ If repository policies prevent publishing a release, the build output will still
 
 ### Feeds
 
-No additional changes are made to feeds by default. For plugins not available upstream, you must add compatible source code before selecting the package. Adding only its package name is not enough to preinstall it.
+No additional changes are made to feeds by default. For plugins not available upstream, you must add compatible source code before selecting the package. Adding only its package name is not enough to preinstall it or build it as a standalone package.
 
 ## Firmware Files
 
