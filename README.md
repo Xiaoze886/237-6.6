@@ -39,17 +39,17 @@
 
 ### 下载额外软件包源码
 
-在 [`sources.conf`](sources.conf) 中填写一行公开 HTTPS Git 仓库地址。可以在地址后用空格加上分支、标签或完整提交 SHA，省略版本时使用仓库默认分支。以 `#` 开头的行是注释，默认只有注释，编译时会跳过下载。
+在[`sources.conf`](sources.conf)中填写一行公开的Git仓库地址，使用HTTPS协议。可以在地址后用空格加上分支、标签或完整提交SHA，省略版本时使用仓库默认分支。以`#`开头的行是注释，默认只有注释，编译时会跳过下载。
 
-源码会下载到 `openwrt/package/custom-source`。仓库需要提供与本次固件兼容的 OpenWrt 软件包定义。预装或独立编译仍通过 `packages.conf` 选择。`source-info.txt` 会记录仓库地址、请求的版本和实际提交 SHA。
+源码会下载到`openwrt/package/custom-source`。仓库需要提供与本次固件兼容的OpenWrt软件包定义。预装或独立编译仍通过`packages.conf`选择。`source-info.txt`会记录仓库地址、请求的版本和实际提交SHA。
 
-例如，要尝试单独编译 OpenAppFilter，可在 `sources.conf` 中填写：
+例如，要尝试单独编译OpenAppFilter，可在`sources.conf`中填写：
 
 ```text
 https://github.com/destan19/OpenAppFilter v6.1.7
 ```
 
-再在 `packages.conf` 中加入：
+再在`packages.conf`中加入：
 
 ```ini
 kmod-oaf=m
@@ -71,7 +71,7 @@ luci-app-oaf=m
 
 ### 软件源
 
-默认使用上游 feeds。`sources.conf` 下载的额外源码放在软件包目录中，feeds 配置继续使用上游版本。
+默认使用上游feeds。`sources.conf`下载的额外源码放在软件包目录中，feeds配置继续使用上游版本。
 
 ## 固件文件
 

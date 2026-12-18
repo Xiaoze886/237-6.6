@@ -68,19 +68,19 @@ jobs:
           fi
 
           if [[ "$source_entry" == *$'\n'* ]]; then
-            echo "::error::sources.conf 只能填写一行源码仓库。"
+            echo "::error::sources.conf只能填写一行源码仓库。"
             exit 1
           fi
 
           read -r url ref extra <<< "$source_entry"
           if [[ -n "$extra" || ! "$url" =~ ^https://[^/@?#[:space:]]+/[^?#[:space:]]+$ ]]; then
-            echo "::error::sources.conf 格式为公开 HTTPS Git 仓库地址，可在同一行用空格分隔填写版本。"
+            echo "::error::sources.conf须填写公开的Git仓库HTTPS地址，可在同一行用空格分隔填写版本。"
             exit 1
           fi
 
           ref="${ref:-HEAD}"
           if ! git check-ref-format --allow-onelevel "$ref"; then
-            echo "::error::请填写有效的分支、标签或完整提交 SHA。"
+            echo "::error::请填写有效的分支、标签或完整提交SHA。"
             exit 1
           fi
 
