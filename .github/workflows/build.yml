@@ -12,10 +12,14 @@ on:
           - normal
           - high
         default: config
-      clone_oaf:
-        description: 添加OAF源码（不自动预装）
-        type: boolean
-        default: false
+      package_source_url:
+        description: 额外软件包源码仓库（公开 HTTPS Git 地址，留空则跳过）
+        type: string
+        required: false
+      package_source_ref:
+        description: 额外源码版本（分支、标签或完整提交 SHA，留空使用默认分支）
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -23,8 +27,6 @@ permissions:
 env:
   REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-6.6
   REPO_BRANCH: openwrt-24.10-6.6
-  OAF_REPO: https://github.com/destan19/OpenAppFilter
-  OAF_REF: v6.1.7
   TZ: Asia/Shanghai
 
 jobs:
@@ -63,9 +65,37 @@ jobs:
       - name: 下载最新237-6.6源码
         run: git clone --single-branch --filter=blob:none -b "$REPO_BRANCH" "$REPO_URL" openwrt
 
-      - name: 添加OAF源码
-        if: ${{ inputs.clone_oaf }}
-        run: git clone --depth=1 -b "$OAF_REF" "$OAF_REPO" openwrt/package/OpenAppFilter
+      - name: 下载额外软件包源码
+        if: ${{ inputs.package_source_url != '' || inputs.package_source_ref != '' }}
+        id: package_source
+        env:
+          PACKAGE_SOURCE_URL: ${{ inputs.package_source_url }}
+          PACKAGE_SOURCE_REF: ${{ inputs.package_source_ref }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          if [[ ! "$PACKAGE_SOURCE_URL" =~ ^https://[^/@?#[:space:]]+/[^?#[:space:]]+$ ]]; then
+            echo "::error::请填写公开 HTTPS Git 仓库地址，地址中不能包含凭据、查询参数或片段。"
+            exit 1
+          fi
+
+          ref="${PACKAGE_SOURCE_REF:-HEAD}"
+          if ! git check-ref-format --allow-onelevel "$ref"; then
+            echo "::error::请填写有效的分支、标签或完整提交 SHA。"
+            exit 1
+          fi
+
+          source_dir=openwrt/package/custom-source
+          if [[ -e "$source_dir" || -L "$source_dir" ]]; then
+            echo "::error::额外源码目录已存在。"
+            exit 1
+          fi
+
+          git init --quiet "$source_dir"
+          git -C "$source_dir" remote add origin "$PACKAGE_SOURCE_URL"
+          git -C "$source_dir" fetch --depth=1 -- origin "$ref"
+          git -C "$source_dir" checkout --detach --quiet FETCH_HEAD
+          commit="$(git -C "$source_dir" rev-parse HEAD)"
+          printf 'commit=%s\n' "$commit" >> "$GITHUB_OUTPUT"
 
       - name: 更新并安装上游软件源
         working-directory: openwrt
@@ -173,6 +203,9 @@ jobs:
         env:
           PROFILE: ${{ steps.config.outputs.profile }}
           SOURCE_SHA: ${{ steps.config.outputs.source_sha }}
+          PACKAGE_SOURCE_URL: ${{ inputs.package_source_url }}
+          PACKAGE_SOURCE_REF: ${{ inputs.package_source_ref }}
+          PACKAGE_SOURCE_SHA: ${{ steps.package_source.outputs.commit }}
         run: |
           mkdir -p output
           dir=openwrt/bin/targets/mediatek/filogic
@@ -218,9 +251,9 @@ jobs:
           PY
           printf 'profile=%s\nsource=%s\nbranch=%s\ncommit=%s\n' \
             "$PROFILE" "$REPO_URL" "$REPO_BRANCH" "$SOURCE_SHA" > output/source-info.txt
-          if [ -d openwrt/package/OpenAppFilter/.git ]; then
-            printf 'oaf_source=%s\noaf_ref=%s\noaf_commit=%s\n' \
-              "$OAF_REPO" "$OAF_REF" "$(git -C openwrt/package/OpenAppFilter rev-parse HEAD)" >> output/source-info.txt
+          if [ -n "$PACKAGE_SOURCE_SHA" ]; then
+            printf 'package_source=%s\npackage_ref=%s\npackage_commit=%s\n' \
+              "$PACKAGE_SOURCE_URL" "${PACKAGE_SOURCE_REF:-HEAD}" "$PACKAGE_SOURCE_SHA" >> output/source-info.txt
           fi
           (cd output && sha256sum -- * > SHA256SUMS)
           ls -lh output

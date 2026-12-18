@@ -34,15 +34,26 @@ If repository policies prevent publishing a release, the build output will still
 
 Set a package to `m` in `packages.conf` to build a matching installation package alongside the firmware while preserving the original firmware configuration. The `optional-packages.tar.gz` build output contains packages selected as `m`, including their modular dependencies. The archive is generated only when `m` is explicitly requested, and this feature is disabled by default.
 
-For example, to build standalone OAF packages, first select `添加OAF源码（不自动预装）` (Add OAF source without preinstalling) in the Actions run form. This optional input clones [OpenAppFilter](https://github.com/destan19/OpenAppFilter) at `v6.1.7` (for the official OpenWrt 24.10 series) and is unchecked by default. Then uncomment these settings in `packages.conf`:
+Use kernel modules with the firmware from the same build.
+
+### Download Extra Package Source
+
+The Actions run form can add one public Git repository for the current build. Both fields are blank by default.
+
+| Field | Value |
+| --- | --- |
+| `额外软件包源码仓库` (Extra package source repository) | A public HTTPS Git repository URL. Leave blank to skip the download. |
+| `额外源码版本` (Extra source revision) | A branch, a tag, or a full commit SHA. Leave blank to use the repository's default branch. |
+
+The source goes in `openwrt/package/custom-source`. The repository must provide OpenWrt package definitions compatible with the firmware build. Use `packages.conf` to select packages for preinstallation or standalone builds. The repository URL, requested revision, and resolved commit SHA are recorded in `source-info.txt`.
+
+For example, to try building standalone OpenAppFilter packages, enter `https://github.com/destan19/OpenAppFilter` and the tag `v6.1.7`, then add these settings to `packages.conf`:
 
 ```ini
 kmod-oaf=m
 appfilter=m
 luci-app-oaf=m
 ```
-
-Selecting the source option alone does not build or preinstall OAF; the package mode is still controlled by `packages.conf`. When enabled, `source-info.txt` records the OAF source revision. Kernel modules must be used with their corresponding firmware build; do not mix modules from different builds.
 
 ### Default Component Sources
 
@@ -58,7 +69,7 @@ Selecting the source option alone does not build or preinstall OAF; the package 
 
 ### Feeds
 
-No additional changes are made to feeds by default. OAF source can be added using the optional Actions input. For other plugins not available upstream, you must add compatible source code before selecting the package. Adding only its package name is not enough to preinstall it or build it as a standalone package.
+The build uses the upstream feeds. Extra source downloaded through Actions goes into the package directory, while the feed configuration comes from upstream.
 
 ## Firmware Files
 
