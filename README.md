@@ -1,27 +1,36 @@
-# N60 Pro 237-6.6云编译
+# 237-6.6云编译
 
 **简体中文** | [English](README.en.md)
 
-针对磊科N60 Pro的GitHub Actions编译仓库。每次手动编译都会读取[padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6)的`openwrt-24.10-6.6`分支及其默认软件源。
+使用GitHub Actions编译237上游支持的MediaTek固件，默认机型为磊科N60 Pro。每次手动编译都会读取[padavanonly/immortalwrt-mt798x-mtwifi](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi)的`openwrt-24.10-6.6`分支及其默认软件源。
 
-默认保留237、MTK和机型原有配置，仅选中N60 Pro，不预装第三方插件、不修改无线驱动、不添加软件源。
+默认使用N60 Pro的普通功率模板和上游软件包配置，额外源码和自定义软件源默认关闭。
 
 ## 开始编译
 
 1. Fork仓库后，进入`Actions`并启用工作流。
-2. 选择`编译N60 Pro（237-6.6）`，点击`Run workflow`。
-3. 默认使用`build.conf`中的功率设置，也可在运行界面临时选择普通功率或高功率模板。
+2. 选择`编译固件（237-6.6）`，点击`Run workflow`。
+3. 默认使用`build.conf`中的机型和功率设置。也可在运行界面输入机型ID，临时选择普通功率或高功率。
 4. 编译成功后，在`Releases`中下载固件，也可从本次运行的`Artifacts`中下载。
 
 若仓库策略禁止发布，编译产物仍可通过Artifacts下载。
+
+## 选择机型
+
+在Actions的`device`栏填`list`，运行结束后在本次运行的`Summary`查看上游机型清单。这次运行只列出机型。编译时填清单里的ID，例如`netcore_n60-pro`。也可以填完整的`filogic/netcore_n60-pro`，区分不同子平台的同名机型。
+
+每次运行都从本次检出的237源码读取MediaTek机型。上游新增机型后，重新运行`list`就能看到，无需更新本仓库的机型表。每次编译只生成一个机型的固件。遇到同一机型的多个分区或引导版本，要选与设备实际布局一致的条目。
+
+普通功率会给N60 Pro使用`defconfig/mt7986-ax6000.config`，其他机型优先使用上游模板中列有该机型的配置。没有匹配模板时，使用上游该机型和子平台的默认配置。高功率使用`defconfig/mt7975-ipailna-high-power.config`，可用于N60 Pro及该模板明确列出的Filogic机型。选择高功率前请确认硬件适配。
 
 ## 配置
 
 | 文件 | 作用 |
 | --- | --- |
-| `build.conf` | 默认功率模板：`normal`或`high` |
+| `build.conf` | 默认机型`DEVICE`和功率设置`POWER_PROFILE` |
 | `packages.conf` | 软件包增减：`auto`、`y`、`m`、`n` |
 | `sources.conf` | 可选的额外软件包源码仓库及版本 |
+| `feeds.conf` | 可选的自定义软件源，每行一个 |
 | `.github/workflows/build.yml` | 编译流程，一般无需修改 |
 
 - `auto`：遵循上游默认配置。全部设为`auto`时保留原版软件包选择。
@@ -29,7 +38,6 @@
 - `m`：随固件编译为独立`.ipk`软件包，但不预装进固件。如果无法选中或被依赖强制预装，停止编译并提示。
 - `n`：不预装软件包。如果被其他依赖强制预装，停止编译并提示。
 - 文件中列出的只是常用软件包，可自行添加其他上游软件包。实际预装列表以Release中的`.manifest`文件为准。
-- 普通功率使用`defconfig/mt7986-ax6000.config`，高功率使用`defconfig/mt7975-ipailna-high-power.config`。高功率模板不代表无线效果必然更好。
 
 ### 独立软件包
 
@@ -63,15 +71,23 @@ luci-app-oaf=m
 
 | 上游配置 | 内容 |
 | --- | --- |
-| [include/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-6.6/blob/openwrt-24.10-6.6/include/target.mk) | OpenWrt基础组件 |
-| [target/linux/mediatek/Makefile](https://github.com/padavanonly/immortalwrt-mt798x-6.6/blob/openwrt-24.10-6.6/target/linux/mediatek/Makefile) | MTK默认组件，如`luci-app-ttyd`、`kmod-nft-tproxy`、`kmod-nft-socket` |
-| [target/linux/mediatek/filogic/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-6.6/blob/openwrt-24.10-6.6/target/linux/mediatek/filogic/target.mk) | Filogic子平台默认组件 |
-| [defconfig](https://github.com/padavanonly/immortalwrt-mt798x-6.6/tree/openwrt-24.10-6.6/defconfig) | 237的普通功率或高功率模板，如EQoS、TurboACC、闭源无线管理组件 |
-| [target/linux/mediatek/image/filogic.mk](https://github.com/padavanonly/immortalwrt-mt798x-6.6/blob/openwrt-24.10-6.6/target/linux/mediatek/image/filogic.mk) | N60 Pro专用机型定义与软件包 |
+| [include/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/include/target.mk) | OpenWrt基础组件 |
+| [target/linux/mediatek/Makefile](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/target/linux/mediatek/Makefile) | MTK默认组件，如`luci-app-ttyd`、`kmod-nft-tproxy`、`kmod-nft-socket` |
+| [target/linux/mediatek/filogic/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/target/linux/mediatek/filogic/target.mk) | Filogic子平台默认组件 |
+| [defconfig](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/tree/openwrt-24.10-6.6/defconfig) | 237的普通功率或高功率模板，如EQoS、TurboACC、闭源无线管理组件 |
+| [target/linux/mediatek/image/filogic.mk](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/target/linux/mediatek/image/filogic.mk) | Filogic机型定义及各机型的软件包 |
 
 ### 软件源
 
-默认使用上游feeds。`sources.conf`下载的额外源码放在软件包目录中，feeds配置继续使用上游版本。
+在[`feeds.conf`](feeds.conf)里每行添加一个公开的OpenWrt软件源。名称须唯一，并避开上游已用的名称。留空或保留注释时，继续使用上游软件源。
+
+```text
+src-git my_packages https://github.com/owner/openwrt-packages.git;main
+```
+
+可用`src-git`或`src-git-full`。地址后用`;分支名`选择分支，或用`^完整提交SHA`固定版本。Actions会将这些条目追加到上游feeds后，再更新和安装软件源。要预装或独立编译其中的软件包，仍在`packages.conf`里设置。`source-info.txt`会记录自定义软件源的实际提交。
+
+已经按OpenWrt软件源组织的仓库填`feeds.conf`。只有单独的软件包源码时，可用`sources.conf`下载到`package/custom-source`。
 
 ## 固件文件
 
@@ -81,6 +97,6 @@ luci-app-oaf=m
 
 - [moshanghuakai01/237-6.6](https://github.com/moshanghuakai01/237-6.6)
 - [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt)
-- [padavanonly/immortalwrt-mt798x-6.6](https://github.com/padavanonly/immortalwrt-mt798x-6.6)
+- [padavanonly/immortalwrt-mt798x-mtwifi](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi)
 
 本仓库仅提供237-6.6固件的自动编译工具，编译脚本采用MIT许可证，上游源码及生成固件中的各组件遵循各自的许可证。

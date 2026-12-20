@@ -1,9 +1,13 @@
 # Derived from P3TERX/Actions-OpenWrt and moshanghuakai01/237-6.6 (MIT).
-name: 编译N60 Pro（237-6.6）
+name: 编译固件（237-6.6）
 
 on:
   workflow_dispatch:
     inputs:
+      device:
+        description: 机型ID（config使用build.conf，list查看清单）
+        type: string
+        default: config
       power_profile:
         description: 功率模板（config使用build.conf）
         type: choice
@@ -17,7 +21,7 @@ permissions:
   contents: read
 
 env:
-  REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-6.6
+  REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-mtwifi
   REPO_BRANCH: openwrt-24.10-6.6
   TZ: Asia/Shanghai
 
@@ -28,6 +32,8 @@ jobs:
     timeout-minutes: 360
     outputs:
       profile: ${{ steps.config.outputs.profile }}
+      model: ${{ steps.config.outputs.model }}
+      slug: ${{ steps.config.outputs.slug }}
       source_sha: ${{ steps.config.outputs.source_sha }}
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
@@ -58,6 +64,7 @@ jobs:
         run: git clone --single-branch --filter=blob:none -b "$REPO_BRANCH" "$REPO_URL" openwrt
 
       - name: 下载额外软件包源码
+        if: inputs.device != 'list'
         id: package_source
         env:
           GIT_TERMINAL_PROMPT: '0'
@@ -97,172 +104,56 @@ jobs:
           commit="$(git -C "$source_dir" rev-parse HEAD)"
           printf 'url=%s\nref=%s\ncommit=%s\n' "$url" "$ref" "$commit" >> "$GITHUB_OUTPUT"
 
-      - name: 更新并安装上游软件源
+      - name: 添加自定义软件源
+        if: inputs.device != 'list'
+        run: python3 scripts/build.py feeds
+
+      - name: 更新并安装软件源
+        if: inputs.device != 'list'
         working-directory: openwrt
         run: |
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: 应用N60 Pro配置
+      - name: 读取上游机型并应用配置
         id: config
         env:
+          DEVICE_OVERRIDE: ${{ inputs.device }}
           POWER_OVERRIDE: ${{ inputs.power_profile }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          import subprocess
-          from pathlib import Path
-
-          root = Path("openwrt")
-          settings = {}
-          for row in Path("build.conf").read_text().splitlines():
-              row = row.split("#", 1)[0].strip()
-              if not row:
-                  continue
-              key, sep, value = row.partition("=")
-              if not sep or key.strip() != "POWER_PROFILE" or key.strip() in settings:
-                  raise SystemExit(f"Invalid build.conf line: {row}")
-              settings[key.strip()] = value.strip()
-          profile = settings.get("POWER_PROFILE", "normal")
-          if os.environ["POWER_OVERRIDE"] != "config":
-              profile = os.environ["POWER_OVERRIDE"]
-          templates = {
-              "normal": "mt7986-ax6000.config",
-              "high": "mt7975-ipailna-high-power.config",
-          }
-          if profile not in templates:
-              raise SystemExit("POWER_PROFILE must be normal or high")
-
-          overrides = {}
-          for num, row in enumerate(Path("packages.conf").read_text().splitlines(), 1):
-              row = row.split("#", 1)[0].strip()
-              if not row:
-                  continue
-              name, sep, value = row.partition("=")
-              name, value = name.strip(), value.strip()
-              if (not sep or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+\-]*", name)
-                      or value not in {"auto", "y", "m", "n"} or name in overrides):
-                  raise SystemExit(f"Invalid packages.conf line {num}: {row}")
-              overrides[name] = value
-
-          # Keep all upstream choices except the target and explicit overrides.
-          config = (root / "defconfig" / templates[profile]).read_text().splitlines()
-          target_line = re.compile(r"^(?:# )?CONFIG_(?:HAS_SUBTARGETS|TARGET_(?:mediatek(?:_[^= ]+)?|MULTI_PROFILE|PER_DEVICE_ROOTFS|ALL_PROFILES|DEVICE_[^= ]+))(?:=| is not set)")
-          config = [row for row in config if not target_line.match(row)]
-          for name, value in overrides.items():
-              if value == "auto":
-                  continue
-              symbol = "CONFIG_PACKAGE_" + name
-              config = [row for row in config
-                        if not (row.startswith(symbol + "=")
-                                or row == "# " + symbol + " is not set")]
-              config.append(symbol + "=" + value if value in {"y", "m"} else "# " + symbol + " is not set")
-
-          target = [
-              "CONFIG_TARGET_mediatek=y",
-              "CONFIG_TARGET_mediatek_filogic=y",
-              "CONFIG_TARGET_MULTI_PROFILE=y",
-              "CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_netcore_n60-pro=y",
-              "# CONFIG_TARGET_ALL_PROFILES is not set",
-              "# CONFIG_TARGET_PER_DEVICE_ROOTFS is not set",
-          ]
-          (root / ".config").write_text("\n".join(target + config) + "\n")
-          subprocess.run(["make", "defconfig"], cwd=root, check=True)
-          final = set((root / ".config").read_text().splitlines())
-          for symbol in (target[0], target[1], target[3]):
-              if symbol not in final:
-                  raise SystemExit(f"Target was not selected: {symbol}")
-          selected = [row for row in final if row.startswith("CONFIG_TARGET_DEVICE_") and row.endswith("=y")]
-          if selected != [target[3]]:
-              raise SystemExit(f"Unexpected device selection: {selected}")
-          for name, value in overrides.items():
-              symbol = "CONFIG_PACKAGE_" + name
-              if value == "y" and symbol + "=y" not in final:
-                  raise SystemExit(f"Requested package unavailable or not selected: {name}")
-              if value == "m" and symbol + "=m" not in final:
-                  raise SystemExit(f"Requested standalone package unavailable or selected as built-in: {name}")
-              if value == "n" and symbol + "=y" in final:
-                  raise SystemExit(f"Package still selected by a dependency: {name}")
-
-          source_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write(f"profile={profile}\nsource_sha={source_sha}\n")
-          print(f"N60 Pro | {profile} | {source_sha}")
-          PY
+        run: python3 scripts/build.py configure
 
       - name: 下载依赖源码
+        if: inputs.device != 'list'
         working-directory: openwrt
         run: make download -j8
 
       - name: 编译固件
+        if: inputs.device != 'list'
         working-directory: openwrt
         run: make -j"$(nproc)" || make -j1 V=s
 
       - name: 收集固件及编译信息
+        if: inputs.device != 'list'
         env:
+          DEVICE: ${{ steps.config.outputs.device }}
+          SUBTARGET: ${{ steps.config.outputs.subtarget }}
           PROFILE: ${{ steps.config.outputs.profile }}
+          TEMPLATE: ${{ steps.config.outputs.template }}
           SOURCE_SHA: ${{ steps.config.outputs.source_sha }}
           PACKAGE_SOURCE_URL: ${{ steps.package_source.outputs.url }}
           PACKAGE_SOURCE_REF: ${{ steps.package_source.outputs.ref }}
           PACKAGE_SOURCE_SHA: ${{ steps.package_source.outputs.commit }}
         run: |
-          mkdir -p output
-          dir=openwrt/bin/targets/mediatek/filogic
-          compgen -G "$dir/*netcore_n60-pro*sysupgrade.bin" >/dev/null
-          find "$dir" -maxdepth 1 -type f \( -name "*netcore_n60-pro*" -o -name "*.manifest" \
-            -o -name "*.buildinfo" -o -name "profiles.json" \) -exec cp {} output/ \;
-          cp openwrt/.config output/full.config
-          python3 - <<'PY'
-          import re
-          import tarfile
-          from pathlib import Path
-
-          requested = set()
-          for row in Path("packages.conf").read_text().splitlines():
-              row = row.split("#", 1)[0].strip()
-              if not row:
-                  continue
-              name, _, value = row.partition("=")
-              if value.strip() == "m":
-                  requested.add(name.strip())
-
-          # Only publish a separate package archive when m is explicitly requested.
-          if requested:
-              root = Path("openwrt")
-              modules = {
-                  match.group(1)
-                  for row in (root / ".config").read_text().splitlines()
-                  if (match := re.fullmatch(r"CONFIG_PACKAGE_(.+)=m", row))
-              }
-              bin_dir = root / "bin"
-              ipks = sorted(bin_dir.rglob("*.ipk"))
-              packages = {
-                  name: [path for path in ipks if path.name.startswith(name + "_")]
-                  for name in modules
-              }
-              missing = sorted(name for name in requested if not packages.get(name))
-              if missing:
-                  raise SystemExit("Standalone package not generated: " + ", ".join(missing))
-              selected = sorted({path for paths in packages.values() for path in paths})
-              with tarfile.open("output/optional-packages.tar.gz", "w:gz") as archive:
-                  for path in selected:
-                      archive.add(path, arcname=str(path.relative_to(bin_dir)))
-          PY
-          printf 'profile=%s\nsource=%s\nbranch=%s\ncommit=%s\n' \
-            "$PROFILE" "$REPO_URL" "$REPO_BRANCH" "$SOURCE_SHA" > output/source-info.txt
-          if [ -n "$PACKAGE_SOURCE_SHA" ]; then
-            printf 'package_source=%s\npackage_ref=%s\npackage_commit=%s\n' \
-              "$PACKAGE_SOURCE_URL" "$PACKAGE_SOURCE_REF" "$PACKAGE_SOURCE_SHA" >> output/source-info.txt
-          fi
+          python3 scripts/build.py collect
           (cd output && sha256sum -- * > SHA256SUMS)
           ls -lh output
 
       - name: 上传编译产物
+        if: inputs.device != 'list'
         id: upload
         uses: actions/upload-artifact@v7
         with:
-          name: N60-Pro-${{ steps.config.outputs.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.config.outputs.slug }}-${{ steps.config.outputs.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: output/
           if-no-files-found: error
           retention-days: 14
@@ -270,6 +161,7 @@ jobs:
   release:
     name: 发布固件
     needs: build
+    if: inputs.device != 'list'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -284,10 +176,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          MODEL: ${{ needs.build.outputs.model }}
+          SLUG: ${{ needs.build.outputs.slug }}
           PROFILE: ${{ needs.build.outputs.profile }}
           SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
         run: |
-          tag="n60-pro-6.6-$PROFILE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tag="$SLUG-6.6-$PROFILE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" output/* \
-            --title "N60 Pro · 237-6.6 · $PROFILE · $(date +%F)" \
+            --title "$MODEL · 237-6.6 · $PROFILE · $(date +%F)" \
             --notes "$(printf 'Source: %s/tree/%s\nBuilder: %s/%s/commit/%s\n' "$REPO_URL" "$SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA")"
