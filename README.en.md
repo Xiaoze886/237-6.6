@@ -17,9 +17,9 @@ If repository policies prevent publishing a release, the build output will still
 
 ## Choose a Device
 
-Enter `list` in the Actions `device` field and open the run's `Summary` to see the current upstream device list. This run only lists devices. To build, use an ID such as `netcore_n60-pro`. Use the full `filogic/netcore_n60-pro` form to distinguish duplicate IDs across subtargets.
+Run `查看机型清单` (List Devices) in Actions and open the run's `Summary` to see device IDs, subtargets, and model names. To build, enter an ID from the list in the `device` field, such as `netcore_n60-pro`.
 
-Each run reads the MediaTek device list from the checked-out 237 source. Run `list` again after upstream adds a device. Each firmware run builds one profile. For devices with multiple flash layouts or bootloader variants, select the profile that matches your hardware.
+The list comes from the MediaTek devices in the checked-out 237 source. Run List Devices again after upstream adds a device. Each firmware run builds one profile. For devices with multiple flash layouts or bootloader variants, select the profile that matches your hardware.
 
 Normal power uses `defconfig/mt7986-ax6000.config` for the N60 Pro. Other devices use an upstream template that lists their ID when available, or the device and subtarget defaults. High power uses `defconfig/mt7975-ipailna-high-power.config` and is available for the N60 Pro and Filogic profiles explicitly listed in that template. Verify hardware compatibility before selecting it.
 

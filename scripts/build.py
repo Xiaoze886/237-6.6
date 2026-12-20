@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
+from collections import Counter
 from pathlib import Path
 
 
@@ -88,8 +90,24 @@ def read_packages():
 
 
 def available_devices():
-    subprocess.run(["make", "-s", "prepare-tmpinfo"], cwd=ROOT, check=True)
-    config = (ROOT / "tmp/.config-target.in").read_text()
+    (ROOT / "tmp").mkdir(exist_ok=True)
+    platform = ROOT / "target/linux/mediatek"
+    metadata = subprocess.check_output([
+        "make", "--no-print-directory", "-s", "-r", "-C", "target/linux/mediatek",
+        f"TOPDIR={ROOT.resolve()}", "DUMP=1", "TARGET_BUILD=1", "dumpinfo",
+        # Use the upstream default when dumping image rules without a .config.
+        "V=s", "CONFIG_TARGET_ROOTFS_PARTSIZE=160",
+    ], cwd=ROOT, text=True)
+    expected = {path.parent.name for path in platform.glob("*/target.mk")}
+    present = set(re.findall(r"^Target: mediatek/(\S+)$", metadata, re.MULTILINE))
+    if expected - present:
+        raise SystemExit("无法读取上游子平台：" + ", ".join(sorted(expected - present)))
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8") as targetinfo:
+        targetinfo.write(metadata)
+        targetinfo.flush()
+        config = subprocess.check_output(
+            ["perl", "scripts/target-metadata.pl", "config", targetinfo.name], cwd=ROOT, text=True,
+        )
     devices = {
         f"{subtarget}/{device}": model
         for subtarget, device, model, conditions in DEVICE_MENU.findall(config)
@@ -98,6 +116,21 @@ def available_devices():
     if not devices:
         raise SystemExit("上游没有生成可选的MediaTek机型。")
     return devices
+
+
+def list_devices():
+    devices = available_devices()
+    ids = Counter(key.split("/", 1)[1] for key in devices)
+    rows = []
+    for key, model in sorted(devices.items()):
+        subtarget, device = key.split("/", 1)
+        rows.append(f"{key if ids[device] > 1 else device:<46} {subtarget:<12} {model}")
+    listing = "\n".join(rows)
+    print(listing)
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+        summary.write(f"## 本次上游支持的MediaTek机型（{len(devices)}）\n\n"
+                      f"源码提交 `{git_revision(ROOT)}`\n\n"
+                      f"每行依次显示机型ID、子平台和名称。\n\n```text\n{listing}\n```\n")
 
 
 def device_template(subtarget, device, profile):
@@ -123,20 +156,13 @@ def device_template(subtarget, device, profile):
 def configure():
     devices = available_devices()
     requested = os.environ["DEVICE_OVERRIDE"]
-    if requested == "list":
-        listing = "\n".join(f"{key}  {devices[key]}" for key in sorted(devices))
-        print(listing)
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-            summary.write(f"## 本次上游支持的MediaTek机型（{len(devices)}）\n\n```text\n{listing}\n```\n")
-        return
-
     settings = read_settings()
     if requested in {"", "config"}:
         requested = settings.get("DEVICE", DEFAULT_DEVICE)
     matches = [key for key in devices if requested in (key, key.split("/", 1)[1])]
     if len(matches) != 1:
         detail = "；".join(matches)
-        raise SystemExit(f"机型不存在或有多个匹配：{requested}。{detail}输入list查看机型清单。")
+        raise SystemExit(f"机型不存在或有多个匹配：{requested}。{detail}请运行「查看机型清单」。")
     key = matches[0]
     subtarget, device = key.split("/", 1)
     profile = os.environ["POWER_OVERRIDE"]
@@ -250,4 +276,5 @@ def collect():
 
 
 if __name__ == "__main__":
-    {"feeds": configure_feeds, "configure": configure, "collect": collect}[sys.argv[1]]()
+    {"feeds": configure_feeds, "list": list_devices,
+     "configure": configure, "collect": collect}[sys.argv[1]]()

@@ -1,0 +1,30 @@
+name: 查看机型清单
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-mtwifi
+  REPO_BRANCH: openwrt-24.10-6.6
+
+jobs:
+  list:
+    name: 读取上游机型
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 下载最新237-6.6源码
+        run: |
+          git clone --depth 1 --single-branch --filter=blob:none --sparse -b "$REPO_BRANCH" "$REPO_URL" openwrt
+          git -C openwrt sparse-checkout set include scripts target/linux/generic target/linux/mediatek
+
+      - name: 生成机型清单
+        run: python3 scripts/build.py list
