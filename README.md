@@ -2,50 +2,72 @@
 
 **简体中文** | [English](README.en.md)
 
-使用GitHub Actions编译237上游支持的MediaTek固件，默认机型为磊科N60 Pro。每次手动编译都会读取[padavanonly/immortalwrt-mt798x-mtwifi](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi)的`openwrt-24.10-6.6`分支及其默认软件源。
+基于GitHub Actions的237-6.6固件云编译工具，支持237上游MediaTek机型，默认为磊科N60 Pro普通功率版。
 
-默认使用N60 Pro的普通功率模板和上游软件包配置，额外源码和自定义软件源默认关闭。
+每次编译使用[padavanonly/immortalwrt-mt798x-mtwifi](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi)的`openwrt-24.10-6.6`分支。默认遵循上游软件包配置，额外源码和自定义软件源默认关闭。
 
 ## 开始编译
 
-1. Fork仓库后，进入`Actions`并启用工作流。
+1. Fork本仓库，进入`Actions`并启用工作流。
 2. 选择`编译固件（237-6.6）`，点击`Run workflow`。
-3. 默认使用`build.conf`中的机型和功率设置。也可在运行界面输入机型ID，临时选择普通功率或高功率。
-4. 编译成功后，在`Releases`中下载固件，也可从本次运行的`Artifacts`中下载。
+3. 默认读取`build.conf`，也可临时指定机型ID及功率。
+4. 编译成功后，在`Releases`或本次运行的`Artifacts`中下载固件。
 
-若仓库策略禁止发布，编译产物仍可通过Artifacts下载。
+若仓库策略禁止发布，仍可从本次运行的Artifacts下载编译产物（保留14天）。
 
 ## 选择机型
 
-在Actions运行`查看机型清单`，结束后打开本次运行的`Summary`。清单会显示机型ID、子平台和名称。编译时把清单里的ID填到`device`栏，例如`netcore_n60-pro`。
+运行Actions中的`查看机型清单`，在本次运行的`Summary`中找到机型ID并填入编译界面的`device`栏，例如`netcore_n60-pro`。
 
-清单从当次检出的237源码读取MediaTek机型。上游新增机型后，重新运行`查看机型清单`即可。每次编译只生成一个机型的固件。遇到同一机型的多个分区或引导版本，要选与设备实际布局一致的条目。
+功率选项：`config`（读取build.conf）、`normal`（普通功率）、`high`（高功率）。每次只编译一个机型。
+
+> [!IMPORTANT]
+> 机型清单为上游可选编译目标，不代表所有机型都已验证。部分机型仍引用237已移除的`mt76`软件包，固件可能缺少Wi-Fi驱动。实际打包的驱动以`.manifest`为准。选择高功率前请确认硬件适配。
+
+## 自定义配置
+
+| 文件 | 用途 |
+| --- | --- |
+| [build.conf](build.conf) | 默认机型、功率 |
+| [packages.conf](packages.conf) | 软件包增减 |
+| [sources.conf](sources.conf) | 额外软件包源码 |
+| [feeds.conf](feeds.conf) | 自定义软件源 |
+
+软件包选项：
+
+| 选项 | 含义 |
+| --- | --- |
+| `auto` | 遵循上游配置（默认） |
+| `y` | 预装 |
+| `m` | 编译独立IPK，不预装 |
+| `n` | 不预装 |
+
+只需修改想要调整的项目，其他保持默认即可。实际预装的软件包以`.manifest`为准。
+
+## 进阶配置
+
+<details>
+<summary>机型与功率模板</summary>
+
+机型清单从当次检出的237源码读取。上游新增机型后，重新运行`查看机型清单`即可。若同一机型存在多个分区或引导版本，请选择与设备实际布局一致的条目。
 
 普通功率会给N60 Pro使用`defconfig/mt7986-ax6000.config`，其他机型优先使用上游模板中列有该机型的配置。没有匹配模板时，使用上游该机型和子平台的默认配置。高功率使用`defconfig/mt7975-ipailna-high-power.config`，可用于N60 Pro及该模板明确列出的Filogic机型。选择高功率前请确认硬件适配。
 
-## 配置
+</details>
 
-| 文件 | 作用 |
-| --- | --- |
-| `build.conf` | 默认机型`DEVICE`和功率设置`POWER_PROFILE` |
-| `packages.conf` | 软件包增减：`auto`、`y`、`m`、`n` |
-| `sources.conf` | 可选的额外软件包源码仓库及版本 |
-| `feeds.conf` | 可选的自定义软件源，每行一个 |
-| `.github/workflows/build.yml` | 编译流程，一般无需修改 |
+<details>
+<summary>独立软件包与依赖检查</summary>
 
-- `auto`：遵循上游默认配置。全部设为`auto`时保留原版软件包选择。
-- `y`：预装软件包。如果软件包不存在或无法选中，停止编译并提示。
-- `m`：随固件编译为独立`.ipk`软件包，但不预装进固件。如果无法选中或被依赖强制预装，停止编译并提示。
-- `n`：不预装软件包。如果被其他依赖强制预装，停止编译并提示。
-- 文件中列出的只是常用软件包，可自行添加其他上游软件包。实际预装列表以Release中的`.manifest`文件为准。
+软件包可自行添加，不限于`packages.conf`列出的常用项目。设为`y`或`m`的项目不存在或无法按要求选中时，编译会停止并提示。设为`n`但被依赖强制预装时，编译也会停止。
 
-### 独立软件包
-
-在`packages.conf`中将需要的软件包设为`m`，即可在保持固件原有配置的同时生成匹配本次编译内核的安装包。编译产物中的`optional-packages.tar.gz`包含最终选为`m`的软件包及相应的模块依赖；只有显式启用`m`后才会生成该压缩包。默认不开启。
+在`packages.conf`中将需要的软件包设为`m`，即可生成匹配本次编译内核的独立安装包，而不将该软件包预装进固件。编译产物中的`optional-packages.tar.gz`包含最终选为`m`的软件包及相应的模块依赖；只有显式启用`m`后才会生成该压缩包。默认不开启。
 
 内核模块应与对应的固件使用，避免混装不同编译版本的内核模块。
 
-### 下载额外软件包源码
+</details>
+
+<details>
+<summary>额外软件包源码</summary>
 
 在[`sources.conf`](sources.conf)中填写一行公开的Git仓库地址，使用HTTPS协议。可以在地址后用空格加上分支、标签或完整提交SHA，省略版本时使用仓库默认分支。以`#`开头的行是注释，默认只有注释，编译时会跳过下载。
 
@@ -65,19 +87,10 @@ appfilter=m
 luci-app-oaf=m
 ```
 
-### 默认组件来源
+</details>
 
-`auto`表示不覆盖上游设置，并不强制预装该组件。每次编译都会读取最新源码，默认组件由以下配置及软件包依赖共同决定：
-
-| 上游配置 | 内容 |
-| --- | --- |
-| [include/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/include/target.mk) | OpenWrt基础组件 |
-| [target/linux/mediatek/Makefile](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/target/linux/mediatek/Makefile) | MTK默认组件，如`luci-app-ttyd`、`kmod-nft-tproxy`、`kmod-nft-socket` |
-| [target/linux/mediatek/filogic/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/target/linux/mediatek/filogic/target.mk) | Filogic子平台默认组件 |
-| [defconfig](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/tree/openwrt-24.10-6.6/defconfig) | 237的普通功率或高功率模板，如EQoS、TurboACC、闭源无线管理组件 |
-| [target/linux/mediatek/image/filogic.mk](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/target/linux/mediatek/image/filogic.mk) | Filogic机型定义及各机型的软件包 |
-
-### 软件源
+<details>
+<summary>自定义软件源</summary>
 
 在[`feeds.conf`](feeds.conf)里每行添加一个公开的OpenWrt软件源。名称须唯一，并避开上游已用的名称。留空或保留注释时，继续使用上游软件源。
 
@@ -89,7 +102,24 @@ src-git my_packages https://github.com/owner/openwrt-packages.git;main
 
 已经按OpenWrt软件源组织的仓库填`feeds.conf`。只有单独的软件包源码时，可用`sources.conf`下载到`package/custom-source`。
 
-## 固件文件
+</details>
+
+<details>
+<summary>上游默认组件来源</summary>
+
+`auto`表示不覆盖上游设置，并不强制预装该组件。每次编译都会读取最新源码，默认组件由以下配置及软件包依赖共同决定：
+
+| 上游配置 | 内容 |
+| --- | --- |
+| [include/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/include/target.mk) | OpenWrt基础组件 |
+| [target/linux/mediatek/Makefile](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/target/linux/mediatek/Makefile) | MTK默认组件，如`luci-app-ttyd`、`kmod-nft-tproxy`、`kmod-nft-socket` |
+| [target/linux/mediatek/filogic/target.mk](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/target/linux/mediatek/filogic/target.mk) | Filogic子平台默认组件 |
+| [defconfig](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/tree/openwrt-24.10-6.6/defconfig) | 237的普通功率或高功率模板，如EQoS、TurboACC、闭源无线管理组件 |
+| [target/linux/mediatek/image/filogic.mk](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/openwrt-24.10-6.6/target/linux/mediatek/image/filogic.mk) | Filogic机型定义及各机型的软件包 |
+
+</details>
+
+## 刷机注意事项
 
 根据机型、分区布局及引导环境选择镜像，不要混用initramfs、BL2、FIP和sysupgrade镜像。刷机前备份配置，跨内核升级不建议直接保留旧配置。每次Release同时提供源码版本、软件包清单及校验信息。
 
