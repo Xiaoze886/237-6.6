@@ -128,8 +128,9 @@ def list_devices():
     listing = "\n".join(rows)
     print(listing)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-        summary.write(f"## 本次上游支持的MediaTek机型（{len(devices)}）\n\n"
+        summary.write(f"## 本次上游可选的MediaTek编译目标（{len(devices)}）\n\n"
                       f"源码提交 `{git_revision(ROOT)}`\n\n"
+                      "> 部分机型仍引用237已移除的`mt76`软件包，生成的固件可能缺少Wi-Fi驱动。实际打包的驱动以编译产物里的`.manifest`为准。\n\n"
                       f"每行依次显示机型ID、子平台和名称。\n\n```text\n{listing}\n```\n")
 
 
