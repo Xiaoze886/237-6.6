@@ -23,6 +23,8 @@
 
 > [!IMPORTANT]
 > 机型清单为上游可选编译目标，不代表所有机型都已验证。部分机型仍引用237已移除的`mt76`软件包，固件可能缺少Wi-Fi驱动。实际打包的驱动以`.manifest`为准。选择高功率前请确认硬件适配。
+>
+> 截至2026-12-22，237的[高功率模板](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/c377f2a9263b499a6656a290481e19a9824629ea/defconfig/mt7975-ipailna-high-power.config)与当前机型定义匹配的机型：GL.iNet GL-MT6000、TP-Link TL-XDR6086、TL-XDR6088、Redmi AX6000（仅`stock`版）、锐捷RG-X60 New、锐捷EW-6000GX Pro（锐捷两款均包含默认、`expand`、`stock`和`ubootmod`版本）。本仓库另为磊科N60 Pro提供高功率模板支持。以上仅为配置匹配结果，不代表已通过实机验证。
 
 ## 自定义配置
 
