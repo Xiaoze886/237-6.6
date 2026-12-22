@@ -43,7 +43,7 @@ def custom_feeds():
     for number, row in active_lines("feeds.conf"):
         match = FEED_LINE.fullmatch(row)
         if not match:
-            raise SystemExit(f"feeds.conf第{number}行须使用src-git或src-git-full和公开HTTPS地址。")
+            raise SystemExit(f"feeds.conf第{number}行须使用src-git或src-git-full和公开HTTPS地址")
         kind, name, url = match.groups()
         if name == "base" or name in feeds:
             raise SystemExit(f"feeds.conf中的软件源名称重复或保留：{name}")
@@ -95,7 +95,7 @@ def available_devices():
     metadata = subprocess.check_output([
         "make", "--no-print-directory", "-s", "-r", "-C", "target/linux/mediatek",
         f"TOPDIR={ROOT.resolve()}", "DUMP=1", "TARGET_BUILD=1", "dumpinfo",
-        # Use the upstream default when dumping image rules without a .config.
+        # Use the upstream default when dumping image rules without a .config
         "V=s", "CONFIG_TARGET_ROOTFS_PARTSIZE=160",
     ], cwd=ROOT, text=True)
     expected = {path.parent.name for path in platform.glob("*/target.mk")}
@@ -114,7 +114,7 @@ def available_devices():
         if not re.search(r"^\s*depends on BROKEN\s*$", conditions, re.MULTILINE)
     }
     if not devices:
-        raise SystemExit("上游没有生成可选的MediaTek机型。")
+        raise SystemExit("上游没有生成可选的MediaTek机型")
     return devices
 
 
@@ -130,13 +130,13 @@ def list_devices():
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
         summary.write(f"## 本次上游可选的MediaTek编译目标（{len(devices)}）\n\n"
                       f"源码提交 `{git_revision(ROOT)}`\n\n"
-                      "> 部分机型仍引用237已移除的`mt76`软件包，生成的固件可能缺少Wi-Fi驱动。实际打包的驱动以编译产物里的`.manifest`为准。\n\n"
-                      f"每行依次显示机型ID、子平台和名称。\n\n```text\n{listing}\n```\n")
+                      "> 部分机型仍引用237已移除的`mt76`软件包，生成的固件可能缺少Wi-Fi驱动；实际打包的驱动以编译产物里的`.manifest`为准\n\n"
+                      f"每行依次显示机型ID、子平台和名称\n\n```text\n{listing}\n```\n")
 
 
 def device_template(subtarget, device, profile):
     if profile == "high" and subtarget != "filogic":
-        raise SystemExit("高功率模板只适用于与它匹配的Filogic机型。")
+        raise SystemExit("高功率模板只适用于与它匹配的Filogic机型")
     if subtarget == "filogic":
         if device == DEFAULT_DEVICE:
             return HIGH_TEMPLATE if profile == "high" else "mt7986-ax6000"
@@ -150,7 +150,7 @@ def device_template(subtarget, device, profile):
             if path.is_file() and symbol.search(path.read_text()):
                 return name
     if profile == "high":
-        raise SystemExit(f"上游高功率模板未列出{subtarget}/{device}，请选择普通功率。")
+        raise SystemExit(f"上游高功率模板未列出{subtarget}/{device}，请选择普通功率")
     return ""
 
 
@@ -163,14 +163,14 @@ def configure():
     matches = [key for key in devices if requested in (key, key.split("/", 1)[1])]
     if len(matches) != 1:
         detail = "；".join(matches)
-        raise SystemExit(f"机型不存在或有多个匹配：{requested}。{detail}请运行「查看机型清单」。")
+        raise SystemExit(f"机型不存在或有多个匹配：{requested}；{detail}请运行「查看机型清单」")
     key = matches[0]
     subtarget, device = key.split("/", 1)
     profile = os.environ["POWER_OVERRIDE"]
     if profile in {"", "config"}:
         profile = settings.get("POWER_PROFILE", "normal")
     if profile not in {"normal", "high"}:
-        raise SystemExit("POWER_PROFILE须为normal或high。")
+        raise SystemExit("POWER_PROFILE须为normal或high")
 
     template = device_template(subtarget, device, profile)
     config = []
@@ -229,7 +229,7 @@ def collect_firmware(output):
     profiles = json.loads(metadata.read_text())["profiles"]
     images = profiles.get(device, {}).get("images", [])
     if not images:
-        raise SystemExit(f"profiles.json没有记录{subtarget}/{device}的镜像。")
+        raise SystemExit(f"profiles.json没有记录{subtarget}/{device}的镜像")
     for image in images:
         name = image["name"]
         if Path(name).name != name or name in {".", ".."}:
