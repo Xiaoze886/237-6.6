@@ -29,11 +29,11 @@ Each run builds one device
 > The device list shows upstream build targets, not verified hardware compatibility  
 > Some devices still reference `mt76` packages removed by 237 and may lack Wi-Fi drivers  
 > Check the `.manifest` for packaged drivers  
-> Verify hardware compatibility before selecting high power
 >
+> Verify hardware compatibility before selecting high power  
 > As of 2026-12-22, the devices matching 237's [high-power template](https://github.com/padavanonly/immortalwrt-mt798x-mtwifi/blob/c377f2a9263b499a6656a290481e19a9824629ea/defconfig/mt7975-ipailna-high-power.config) and current upstream device definitions are GL.iNet GL-MT6000, TP-Link TL-XDR6086, TL-XDR6088, Redmi AX6000 (`stock` only), Ruijie RG-X60 New, and Ruijie EW-6000GX Pro (both Ruijie models include default, `expand`, `stock`, and `ubootmod` variants)  
-> This repository additionally enables the high-power template for the Netcore N60 Pro  
-> These matches do not indicate verified hardware compatibility
+> This repository additionally enables the high-power template for the Netcore N60 Pro (although 237 renamed the original Netcore N60 Pro template to the generic `mt7975` template, it does not explicitly include a configuration entry for the N60 Pro)  
+> These are configuration matches only and do not indicate that the devices have been tested on physical hardware
 
 ## Configuration
 
