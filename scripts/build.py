@@ -11,7 +11,8 @@ from pathlib import Path
 
 
 ROOT = Path("openwrt")
-DEFAULT_DEVICE = "netcore_n60-pro"
+N60_PRO_DEVICE = "netcore_n60-pro"
+DEFAULT_DEVICE = N60_PRO_DEVICE
 NORMAL_TEMPLATES = ("mt7981-ax3000", "mt7986-ax6000", "mt7981-nowifi", "mt7986-nowifi")
 HIGH_TEMPLATE = "mt7975-ipailna-high-power"
 FEED_LINE = re.compile(
@@ -138,7 +139,7 @@ def device_template(subtarget, device, profile):
     if profile == "high" and subtarget != "filogic":
         raise SystemExit("高功率模板只适用于与它匹配的Filogic机型")
     if subtarget == "filogic":
-        if device == DEFAULT_DEVICE:
+        if device == N60_PRO_DEVICE:
             return HIGH_TEMPLATE if profile == "high" else "mt7986-ax6000"
         symbol = re.compile(
             rf"^CONFIG_TARGET_(?:DEVICE_)?mediatek_(?:filogic|mt798[16])_DEVICE_{re.escape(device)}=y$",
@@ -208,8 +209,8 @@ def configure():
             raise SystemExit(f"软件包仍被依赖选为预装：{name}")
 
     source_sha = git_revision(ROOT)
-    model = "N60 Pro" if device == DEFAULT_DEVICE else devices[key]
-    slug = "n60-pro" if device == DEFAULT_DEVICE else f"{subtarget}-{device.lower()}"
+    model = "N60 Pro" if device == N60_PRO_DEVICE else devices[key]
+    slug = "n60-pro" if device == N60_PRO_DEVICE else f"{subtarget}-{device.lower()}"
     template = template or "device-default"
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         out.write(f"device={device}\nsubtarget={subtarget}\nmodel={model}\nslug={slug}\n"
